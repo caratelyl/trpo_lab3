@@ -1,0 +1,483 @@
+openapi: 3.0.3
+info:
+  title: Перевод чисел между системами счисления
+  version: 1.0.0
+  description: |-
+    HTTP API лабораторной №4. Переводит целое число из системы с основанием P в систему с основанием Q (от 2 до 16).
+
+    Вход: POST /api/auth/login. Дальше заголовок X-User-Id — идентификатор из ответа.
+
+    Лимит: 5 запросов за 60 секунд с одного IP. При превышении ответ 429 и заголовок Retry-After. Страницы документации /api/docs и /api/schema в лимит не входят.
+
+    Пути /api/admin доступны только роли admin. Иначе middleware отвечает 403.
+paths:
+  /api/admin/conversions:
+    get:
+      operationId: listAllConversions
+      description: Только роль admin. В каждой строке есть имя учётной записи.
+      summary: Все переводы
+      tags:
+      - admin
+      security:
+      - XUserId: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminConversionList'
+          description: Переводы всех учётных записей
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Middleware ForbiddenMiddleware. Код FORBIDDEN. Нет заголовка
+            X-User-Id, идентификатор не найден, либо роль user вызывает путь /api/admin.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Middleware RateLimitMiddleware. Код TOO_MANY_REQUESTS. Больше
+            5 запросов за 60 секунд с одного IP. В теле есть retry_after, в ответе
+            заголовок Retry-After.
+          headers:
+            Retry-After:
+              description: Секунды до повторного запроса
+              schema:
+                type: integer
+                minimum: 1
+  /api/admin/users:
+    get:
+      operationId: listUsers
+      description: Только роль admin. Пароли не возвращаются.
+      summary: Список учётных записей
+      tags:
+      - admin
+      security:
+      - XUserId: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountList'
+          description: Все учётные записи
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Middleware ForbiddenMiddleware. Код FORBIDDEN. Нет заголовка
+            X-User-Id, идентификатор не найден, либо роль user вызывает путь /api/admin.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Middleware RateLimitMiddleware. Код TOO_MANY_REQUESTS. Больше
+            5 запросов за 60 секунд с одного IP. В теле есть retry_after, в ответе
+            заголовок Retry-After.
+          headers:
+            Retry-After:
+              description: Секунды до повторного запроса
+              schema:
+                type: integer
+                minimum: 1
+  /api/auth/login:
+    post:
+      operationId: login
+      description: Проверяет имя и пароль. Пароль в ответе не возвращается. Идентификатор
+        id передают в заголовке X-User-Id.
+      summary: Вход
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequestRequest'
+            examples:
+              Администратор:
+                value:
+                  username: admin
+                  password: admin123
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              examples:
+                УспешныйВход:
+                  value:
+                    data:
+                      id: 1
+                      username: admin
+                      role: admin
+                  summary: Успешный вход
+          description: Учётная запись найдена, пароль верный
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Код VALIDATION_ERROR. Не переданы поля username или password.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Код UNAUTHORIZED. Неверное имя или пароль
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Middleware RateLimitMiddleware. Код TOO_MANY_REQUESTS. Больше
+            5 запросов за 60 секунд с одного IP. В теле есть retry_after, в ответе
+            заголовок Retry-After.
+          headers:
+            Retry-After:
+              description: Секунды до повторного запроса
+              schema:
+                type: integer
+                minimum: 1
+  /api/conversions:
+    get:
+      operationId: listMyConversions
+      description: История переводов учётной записи из заголовка X-User-Id.
+      summary: Мои переводы
+      tags:
+      - convert
+      security:
+      - XUserId: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConversionList'
+          description: Список переводов этой учётной записи
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Middleware ForbiddenMiddleware. Код FORBIDDEN. Нет заголовка
+            X-User-Id, идентификатор не найден, либо роль user вызывает путь /api/admin.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Middleware RateLimitMiddleware. Код TOO_MANY_REQUESTS. Больше
+            5 запросов за 60 секунд с одного IP. В теле есть retry_after, в ответе
+            заголовок Retry-After.
+          headers:
+            Retry-After:
+              description: Секунды до повторного запроса
+              schema:
+                type: integer
+                minimum: 1
+  /api/convert:
+    post:
+      operationId: convert
+      description: Переводит число из основания p в основание q и сохраняет запись
+        в converter.conversions.
+      summary: Перевести число
+      tags:
+      - convert
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertRequestRequest'
+            examples:
+              FFИз16В2:
+                value:
+                  number: FF
+                  p: 16
+                  q: 2
+                summary: FF из 16 в 2
+        required: true
+      security:
+      - XUserId: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvertResponse'
+          description: Перевод выполнен и сохранён
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Код VALIDATION_ERROR. Пустое число, основание вне диапазона
+            2–16 или недопустимая цифра.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Middleware ForbiddenMiddleware. Код FORBIDDEN. Нет заголовка
+            X-User-Id, идентификатор не найден, либо роль user вызывает путь /api/admin.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Middleware RateLimitMiddleware. Код TOO_MANY_REQUESTS. Больше
+            5 запросов за 60 секунд с одного IP. В теле есть retry_after, в ответе
+            заголовок Retry-After.
+          headers:
+            Retry-After:
+              description: Секунды до повторного запроса
+              schema:
+                type: integer
+                minimum: 1
+components:
+  schemas:
+    Account:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+          description: Идентификатор учётной записи. Его передают в заголовке X-User-Id
+        username:
+          type: string
+          description: Имя учётной записи
+          maxLength: 64
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          description: |-
+            Роль: admin или user
+
+            * `admin` - admin
+            * `user` - user
+      required:
+      - id
+      - role
+      - username
+    AccountList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+          description: Учётные записи
+      required:
+      - data
+    AdminConversion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+          description: Идентификатор сохранённого перевода
+        source_number:
+          type: string
+          description: Исходная запись числа
+        source_base:
+          type: integer
+          maximum: 32767
+          minimum: -32768
+          description: Основание P
+        target_base:
+          type: integer
+          maximum: 32767
+          minimum: -32768
+          description: Основание Q
+        result:
+          type: string
+          description: Число в системе с основанием Q
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Момент сохранения, ISO 8601
+        username:
+          type: string
+          readOnly: true
+          description: Имя учётной записи, выполнившей перевод
+      required:
+      - created_at
+      - id
+      - result
+      - source_base
+      - source_number
+      - target_base
+      - username
+    AdminConversionList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminConversion'
+          description: Все переводы
+      required:
+      - data
+    Conversion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+          description: Идентификатор сохранённого перевода
+        source_number:
+          type: string
+          description: Исходная запись числа
+        source_base:
+          type: integer
+          maximum: 32767
+          minimum: -32768
+          description: Основание P
+        target_base:
+          type: integer
+          maximum: 32767
+          minimum: -32768
+          description: Основание Q
+        result:
+          type: string
+          description: Число в системе с основанием Q
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Момент сохранения, ISO 8601
+      required:
+      - created_at
+      - id
+      - result
+      - source_base
+      - source_number
+      - target_base
+    ConversionList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversion'
+          description: Переводы текущей учётной записи
+      required:
+      - data
+    ConvertRequestRequest:
+      type: object
+      properties:
+        number:
+          type: string
+          minLength: 1
+          description: Число в системе с основанием p. Цифры 0-9 и буквы A-F
+        p:
+          type: integer
+          maximum: 16
+          minimum: 2
+          description: Исходное основание P, от 2 до 16
+        q:
+          type: integer
+          maximum: 16
+          minimum: 2
+          description: Основание результата Q, от 2 до 16
+      required:
+      - number
+      - p
+      - q
+    ConvertResponse:
+      type: object
+      properties:
+        data:
+          allOf:
+          - $ref: '#/components/schemas/Conversion'
+          description: Результат перевода
+      required:
+      - data
+    Error:
+      type: object
+      properties:
+        error:
+          allOf:
+          - $ref: '#/components/schemas/ErrorBody'
+          description: Описание ошибки
+      required:
+      - error
+    ErrorBody:
+      type: object
+      properties:
+        code:
+          type: string
+          description: 'Машинный код: VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, TOO_MANY_REQUESTS'
+        message:
+          type: string
+          description: Текст ошибки
+        retry_after:
+          type: integer
+          description: Секунды до повтора. Только у ответа 429
+        details:
+          description: Какие поля не прошли проверку. Только у ответа 400
+      required:
+      - code
+      - message
+    LoginRequestRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: Имя учётной записи
+        password:
+          type: string
+          minLength: 1
+          description: Пароль
+      required:
+      - password
+      - username
+    LoginResponse:
+      type: object
+      properties:
+        data:
+          allOf:
+          - $ref: '#/components/schemas/Account'
+          description: Вошедшая учётная запись
+      required:
+      - data
+    RoleEnum:
+      enum:
+      - admin
+      - user
+      type: string
+      description: |-
+        * `admin` - admin
+        * `user` - user
+  securitySchemes:
+    XUserId:
+      type: apiKey
+      in: header
+      name: X-User-Id
+      description: Идентификатор учётной записи из ответа POST /api/auth/login
+servers:
+- url: http://127.0.0.1:8000
+  description: Локальный сервер
+tags:
+- name: auth
+  description: Вход
+- name: convert
+  description: Перевод числа и история
+- name: admin
+  description: Действия администратора
